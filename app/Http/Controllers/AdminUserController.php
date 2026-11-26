@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Models\UserInvitation;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -15,6 +16,7 @@ class AdminUserController extends Controller
     {
         return view('admin.users.index', [
             'users' => User::query()->latest()->paginate(15),
+            'invitations' => UserInvitation::query()->whereNull('accepted_at')->where('expires_at', '>', now())->latest()->get(),
         ]);
     }
 

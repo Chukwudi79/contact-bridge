@@ -2,6 +2,8 @@
 
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AdminAuthController;
+use App\Http\Controllers\AdminInvitationController;
+use App\Http\Controllers\AdminPasswordController;
 use App\Http\Controllers\AdminDashboardController;
 use App\Http\Controllers\AdminSubmissionController;
 use App\Http\Controllers\AdminSourceController;
@@ -20,6 +22,12 @@ Route::get('/developers', function () {
 Route::get('/admin/login', [AdminAuthController::class, 'create'])->name('admin.login');
 Route::post('/admin/login', [AdminAuthController::class, 'store'])->middleware('throttle:admin-login')->name('admin.login.store');
 Route::post('/admin/logout', [AdminAuthController::class, 'destroy'])->name('admin.logout');
+Route::get('/admin/signup/{token}', [AdminInvitationController::class, 'show'])->name('admin.signup.show');
+Route::post('/admin/signup/{token}', [AdminInvitationController::class, 'accept'])->middleware('throttle:6,1')->name('admin.signup.accept');
+Route::get('/admin/forgot-password', [AdminPasswordController::class, 'requestForm'])->name('password.request');
+Route::post('/admin/forgot-password', [AdminPasswordController::class, 'sendResetLink'])->middleware('throttle:6,1')->name('password.email');
+Route::get('/admin/reset-password/{token}', [AdminPasswordController::class, 'resetForm'])->name('password.reset');
+Route::post('/admin/reset-password', [AdminPasswordController::class, 'reset'])->middleware('throttle:6,1')->name('password.update');
 Route::get('/shared/submissions/{submission}/pdf', [SubmissionPdfController::class, 'download'])
     ->middleware('signed')
     ->name('contact.submissions.pdf');
@@ -35,6 +43,7 @@ Route::middleware(EnsureAdmin::class)->prefix('admin')->name('admin.')->group(fu
     Route::post('/submissions/{submission}/reply', [AdminSubmissionController::class, 'reply'])->name('submissions.reply');
     Route::get('/users', [AdminUserController::class, 'index'])->name('users.index');
     Route::post('/users', [AdminUserController::class, 'store'])->name('users.store');
+    Route::post('/users/invite', [AdminInvitationController::class, 'store'])->middleware('throttle:10,1')->name('users.invite');
     Route::patch('/users/{user}', [AdminUserController::class, 'update'])->name('users.update');
     Route::delete('/users/{user}', [AdminUserController::class, 'destroy'])->name('users.destroy');
     Route::get('/sources', [AdminSourceController::class, 'index'])->name('sources.index');
