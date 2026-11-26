@@ -28,6 +28,16 @@ MAIL_FROM_NAME="Contact Bridge"
 CONTACT_RATE_LIMIT=10
 ```
 
+### Test email delivery
+
+Send a synchronous SMTP test message any time with:
+
+```bash
+php artisan mail:test you@example.com
+```
+
+The command reads the mailer, SMTP host, port, username, password, encryption, and sender from the `MAIL_*` values in `.env`. It reports success only when the configured mail transport accepts the message. Use `--subject=` to customize the test subject.
+
 Website origins and their recipients are managed in the admin dashboard under `/admin/sources`. The endpoint rejects requests with no `Origin` header, an inactive origin, or a recipient that does not match the origin's database record. This keeps routing out of environment variables and prevents a public form from redirecting mail to an arbitrary address.
 
 ### Submit a form
@@ -57,11 +67,11 @@ Run migrations and seed the three admin accounts with `php artisan migrate --see
 
 ### Production delivery and throttling
 
-Contact emails are queued so SMTP latency does not slow down form submissions. Keep a worker running in production with `php artisan queue:work --tries=3 --timeout=45` (use Supervisor, Horizon, or your platform worker service). Public form requests are limited per IP and origin by `CONTACT_RATE_LIMIT` (default 10/minute), with an origin-wide ceiling of `CONTACT_ORIGIN_RATE_LIMIT` (default 60/minute). Use Redis for cache and queues when scaling beyond a single application instance.
+Contact emails are queued so SMTP latency does not slow down form submissions. Keep a worker running in production with `php artisan queue:work --tries=3 --timeout=45` (use Supervisor, Horizon, or your platform worker service). Public form requests are limited per IP and origin by `CONTACT_RATE_LIMIT` (default 10/minute), with an origin-wide ceiling of `CONTACT_ORIGIN_RATE_LIMIT` (default 60/minute). Use Redis for cache and queues when scaling beyond a single application instance. Run Laravel's scheduler every minute in production (`php artisan schedule:run` from cron) or use `php artisan schedule:work` locally; it removes generated submission PDFs after one hour.
 
 ### Per-website email templates
 
-Open **Sources** in the admin workspace and select **Email template** for a website to customize its email subject, header label, heading, message, footer, and optional header background image. Run `php artisan storage:link` once in deployed environments so uploaded header images can be reached by email recipients.
+Open **Sources** in the admin workspace and select **Email template** for a website to customize its email subject, header label, heading, message, footer, and optional header background image. The same page lets you enable PDF generation and company email attachments for structured submissions. When enabled, submitters receive a signed PDF download URL that expires after 30 minutes; generated PDFs are removed after one hour. The configured brand logo appears in PDFs when it is a PNG or JPG. Run `php artisan storage:link` once in deployed environments so uploaded header images can be reached by email recipients.
 
 ## About Laravel
 

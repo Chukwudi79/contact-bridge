@@ -4,12 +4,16 @@ namespace App\Http\Controllers;
 
 use App\Mail\AdminSubmissionReply;
 use App\Mail\ContactSubmission as ContactSubmissionMail;
+use App\Jobs\SendContactAcknowledgement;
+use App\Jobs\SendContactSubmission;
 use App\Models\ContactSource;
 use App\Models\ContactSubmission;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Illuminate\View\View;
 
 class AdminSubmissionController extends Controller
@@ -21,10 +25,15 @@ class AdminSubmissionController extends Controller
         if ($request->filled('status')) {
             $query->where('status', $request->string('status')->toString());
         }
+        if ($request->filled('form_key')) {
+            $query->where('form_key', $request->string('form_key')->toString());
+        }
 
         return view('admin.submissions.index', [
             'submissions' => $query->paginate(15)->withQueryString(),
             'status' => $request->string('status')->toString(),
+            'formKey' => $request->string('form_key')->toString(),
+            'formKeys' => ContactSubmission::query()->whereNotNull('form_key')->distinct()->orderBy('form_key')->pluck('form_key'),
         ]);
     }
 
@@ -34,6 +43,15 @@ class AdminSubmissionController extends Controller
             'submission' => $submission,
             'events' => $submission->events()->with('user')->get(),
         ]);
+    }
+
+    public function downloadPdf(ContactSubmission $submission): StreamedResponse
+    {
+        abort_unless($submission->pdf_path && Storage::disk('local')->exists($submission->pdf_path), 404);
+
+        $filename = preg_replace('/[^A-Za-z0-9_-]+/', '-', $submission->organization ?: $submission->form_title) ?: 'requirements';
+
+        return Storage::disk('local')->download($submission->pdf_path, trim($filename, '-').'.pdf');
     }
 
     public function update(Request $request, ContactSubmission $submission): RedirectResponse
@@ -60,6 +78,13 @@ class AdminSubmissionController extends Controller
         $this->recordEvent($submission, 'delivery_resend_requested', 'pending', 'An administrator requested a resend.', $request->user()->id);
         $submission->update(['status' => 'pending', 'failure_reason' => null]);
 
+        if ($submission->structured_payload !== null) {
+            SendContactSubmission::dispatch($submission->id);
+            Log::info('Structured contact submission resend queued', ['submission_id' => $submission->id, 'admin_id' => $request->user()->id]);
+
+            return back()->with('success', 'Company notification and PDF resend queued.');
+        }
+
         try {
             Mail::to($submission->recipient)->send(
                 (new ContactSubmissionMail($this->payload($submission), $this->sourceFor($submission)))->replyTo($submission->email)
@@ -76,6 +101,19 @@ class AdminSubmissionController extends Controller
 
             return back()->with('error', 'Resend failed. Review the delivery timeline for the SMTP error.');
         }
+    }
+
+    public function resendAcknowledgement(Request $request, ContactSubmission $submission): RedirectResponse
+    {
+        if ($submission->structured_payload === null || $submission->acknowledgement_status !== 'failed') {
+            return back()->with('error', 'Only failed structured-form acknowledgements can be resent.');
+        }
+
+        $submission->update(['acknowledgement_status' => 'pending']);
+        $this->recordEvent($submission, 'acknowledgement_resend_requested', 'pending', 'An administrator requested an acknowledgement resend.', $request->user()->id);
+        SendContactAcknowledgement::dispatch($submission->id);
+
+        return back()->with('success', 'Submitter acknowledgement resend queued.');
     }
 
     public function reply(Request $request, ContactSubmission $submission): RedirectResponse
@@ -106,6 +144,10 @@ class AdminSubmissionController extends Controller
         return [
             'first_name' => $submission->first_name,
             'last_name' => $submission->last_name,
+            'contact_name' => $submission->contact_name,
+            'organization' => $submission->organization,
+            'form_title' => $submission->form_title,
+            'structured_payload' => $submission->structured_payload,
             'email' => $submission->email,
             'product' => $submission->product,
             'message' => $submission->message,

@@ -10,10 +10,11 @@ class ContactSource extends Model
         'origin', 'recipient', 'is_active', 'email_subject', 'email_eyebrow',
         'email_heading', 'email_intro', 'email_footer', 'email_header_image_path',
         'email_logo_path', 'email_header_color', 'email_accent_color', 'email_background_color',
+        'acknowledgement_subject', 'acknowledgement_body', 'pdf_attachment_enabled',
     ];
 
     protected function casts(): array
     {
-        return ['is_active' => 'boolean'];
+        return ['is_active' => 'boolean', 'pdf_attachment_enabled' => 'boolean'];
     }
 }

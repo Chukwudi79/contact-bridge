@@ -106,11 +106,14 @@ class AdminSourceController extends Controller
             'email_heading' => ['nullable', 'string', 'max:255'],
             'email_intro' => ['nullable', 'string', 'max:2000'],
             'email_footer' => ['nullable', 'string', 'max:255'],
+            'acknowledgement_subject' => ['nullable', 'string', 'max:255'],
+            'acknowledgement_body' => ['nullable', 'string', 'max:5000'],
             'email_header_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
             'email_logo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'email_header_color' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
             'email_accent_color' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
             'email_background_color' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
+            'pdf_attachment_enabled' => ['sometimes', 'boolean'],
             'remove_header_image' => ['nullable', 'boolean'],
             'remove_logo' => ['nullable', 'boolean'],
         ]);
@@ -142,6 +145,7 @@ class AdminSourceController extends Controller
         }
 
         unset($validated['email_header_image'], $validated['remove_header_image'], $validated['email_logo'], $validated['remove_logo']);
+        $validated['pdf_attachment_enabled'] = $request->boolean('pdf_attachment_enabled');
         $source->update($validated);
 
         Log::info('Contact source email template updated', [
@@ -149,6 +153,7 @@ class AdminSourceController extends Controller
             'origin' => $source->origin,
             'admin_id' => $request->user()->id,
             'has_header_image' => filled($source->email_header_image_path),
+            'pdf_attachment_enabled' => $source->pdf_attachment_enabled,
         ]);
 
         return redirect()->route('admin.sources.template.edit', $source)->with('success', 'Email template saved for this website.');

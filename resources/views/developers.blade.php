@@ -77,6 +77,7 @@
             <div class="toc-label">On this page</div>
             <a href="#quickstart">Quick start</a>
             <a href="#payload">Payload</a>
+            <a href="#structured">Structured JSON</a>
             <a href="#responses">Responses</a>
             <a href="#browser">Browser example</a>
             <a href="#security">Origin security</a>
@@ -117,6 +118,53 @@
 }</code></pre>
             </section>
 
+            <section class="section" id="structured">
+                <h2>Structured JSON submissions</h2>
+                <p>For questionnaires and other forms with multiple sections, send one JSON object to the same endpoint. Contact Bridge uses the approved <code class="inline-code">Origin</code> to identify the tenant and its registered inbox; do not include a recipient in this payload.</p>
+                <p>Contact Bridge stores the answers and sends an acknowledgement to the contact. If PDF attachments are enabled for the website in Sources ? Email template, the bridge generates a PDF from the labeled sections, attaches it to the company notification, and returns a temporary download URL. The URL is null when PDF attachments are disabled. The submission appears in the shared admin inbox.</p>
+                <pre><code>{
+  "formKey": "monierp-pre-demo",
+  "formTitle": "MoniERP Pre-Demo Requirements",
+  "organization": "Northstar Capital",
+  "contact": {
+    "name": "Jane Smith",
+    "email": "jane@example.com",
+    "phone": "+234 800 000 0000",
+    "jobTitle": "Head of Operations"
+  },
+  "sections": [
+    {
+      "title": "Organisation details",
+      "fields": [
+        { "label": "Country of operation", "value": "Nigeria" },
+        { "label": "Estimated system users", "value": "26–100" }
+      ]
+    },
+    {
+      "title": "Modules and requirements",
+      "groups": [
+        {
+          "title": "Loans",
+          "priority": "Essential",
+          "selected": ["Loan applications", "Credit assessment"],
+          "notes": "Support multiple branches."
+        }
+      ]
+    }
+  ],
+  "consent": true
+}</code></pre>
+                <p class="note">Use <code class="inline-code">formKey</code> to label the form in the admin inbox. Section and field labels are printed in the generated PDF. The source brand logo is also printed when configured as a PNG or JPG. The signed download URL is valid for 30 minutes; generated PDFs are removed after one hour. Structured content and recipients are validated and routed server-side.</p>
+                <h3>Browser example</h3>
+                <pre><code>const response = await fetch('{{ url('/api/contact') }}', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+  body: JSON.stringify(structuredFormAnswers)
+});
+const result = await response.json();</code></pre>
+                <p>Configure the submitter acknowledgement from Sources → Email template. For MoniERP, the default acknowledgement uses “MoniERP – Requirements Review and Next Steps” and addresses the submitter's organisation.</p>
+            </section>
+
             <section class="section" id="responses">
                 <h2>Test with curl</h2>
                 <p>Replace the URL, origin, and recipient with values registered by your administrator.</p>
@@ -134,9 +182,10 @@
   }'</code></pre>
                 <h3>Success response: 202 Accepted</h3>
                 <pre><code>{
-  "message": "Your message has been sent successfully.",
+  "message": "Your requirements have been received and queued for delivery.",
   "submission_id": 42,
-  "status": "sent"
+                  "status": "pending",
+                  "acknowledgement_status": "pending"
 }</code></pre>
                 <h3>Common error responses</h3>
                 <ul>

@@ -105,11 +105,13 @@ class ContactSubmissionTest extends TestCase
             'email_heading' => 'A new prospect is waiting',
             'email_intro' => 'Respond while the conversation is fresh.',
             'email_footer' => 'Sent by the BothSign team.',
+            'pdf_attachment_enabled' => '1',
         ])->assertRedirect(route('admin.sources.template.edit', $source));
 
         $source->refresh();
         $this->assertSame('New BothSign enquiry', $source->email_subject);
         $this->assertSame('A new prospect is waiting', $source->email_heading);
+        $this->assertTrue($source->pdf_attachment_enabled);
 
         $this->actingAs($user)
             ->get(route('admin.sources.template.preview', $source))

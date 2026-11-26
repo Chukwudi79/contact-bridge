@@ -22,15 +22,22 @@ class ContactSubmission extends Mailable
 
     public function envelope(): Envelope
     {
+        $subject = $this->source->email_subject;
+        if (! $subject && ! empty($this->submission['form_title'])) {
+            $subject = 'New '.$this->submission['form_title'].' submission from '.$this->submission['organization'];
+        }
+
         return new Envelope(
-            subject: $this->source->email_subject ?: 'New contact form submission from '.$this->submission['website_origin'],
+            subject: $subject ?: 'New contact form submission from '.$this->submission['website_origin'],
         );
     }
 
     public function content(): Content
     {
         return new Content(
-            view: 'emails.contact-submission',
+            view: ! empty($this->submission['structured_payload'])
+                ? 'emails.structured-contact-submission'
+                : 'emails.contact-submission',
             with: ['submission' => $this->submission, 'source' => $this->source],
         );
     }
