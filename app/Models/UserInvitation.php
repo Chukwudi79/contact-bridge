@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class UserInvitation extends Model
 {
@@ -10,6 +11,7 @@ class UserInvitation extends Model
         'name',
         'email',
         'token_hash',
+        'tenant_id',
         'invited_by',
         'expires_at',
         'accepted_at',
@@ -26,5 +28,10 @@ class UserInvitation extends Model
     public function isUsable(): bool
     {
         return $this->accepted_at === null && $this->expires_at->isFuture();
+    }
+
+    public function tenant(): BelongsTo
+    {
+        return $this->belongsTo(Tenant::class);
     }
 }

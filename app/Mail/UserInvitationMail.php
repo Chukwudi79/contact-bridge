@@ -16,6 +16,7 @@ class UserInvitationMail extends Mailable
         public string $inviteeName,
         public string $acceptUrl,
         public string $expiresAt,
+        public string $workspaceName,
     ) {}
 
     public function envelope(): Envelope

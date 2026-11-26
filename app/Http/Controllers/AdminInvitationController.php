@@ -27,12 +27,19 @@ class AdminInvitationController extends Controller
             return back()->withErrors(['email' => 'A user with that email address already exists.'])->withInput();
         }
 
+        $existingInvitation = UserInvitation::query()->where('email', $email)->first();
+        if ($existingInvitation && ! $request->user()->isPlatformAdmin()
+            && (int) $existingInvitation->tenant_id !== (int) $request->user()->tenant_id) {
+            return back()->withErrors(['email' => 'That email address already has a pending invitation.'])->withInput();
+        }
+
         $token = Str::random(64);
         $invitation = UserInvitation::updateOrCreate(
             ['email' => $email],
             [
                 'name' => $validated['name'],
                 'token_hash' => hash('sha256', $token),
+                'tenant_id' => $request->user()->tenant_id,
                 'invited_by' => $request->user()->id,
                 'expires_at' => now()->addDay(),
                 'accepted_at' => null,
@@ -44,6 +51,7 @@ class AdminInvitationController extends Controller
                 inviteeName: $invitation->name,
                 acceptUrl: route('admin.signup.show', ['token' => $token]),
                 expiresAt: $invitation->expires_at->toDayDateTimeString(),
+                workspaceName: $invitation->tenant?->name ?? 'Contact Bridge',
             ));
         } catch (Throwable $exception) {
             $invitation->delete();
@@ -80,7 +88,7 @@ class AdminInvitationController extends Controller
                 ->lockForUpdate()
                 ->first();
 
-            if (! $invitation || ! $invitation->isUsable() || User::where('email', $invitation->email)->exists()) {
+            if (! $invitation || ! $invitation->isUsable() || User::query()->whereRaw('LOWER(email) = ?', [mb_strtolower($invitation->email)])->exists()) {
                 return null;
             }
 
@@ -89,6 +97,7 @@ class AdminInvitationController extends Controller
                 'email' => $invitation->email,
                 'password' => $validated['password'],
                 'is_admin' => true,
+                'tenant_id' => $invitation->tenant_id,
                 'email_verified_at' => now(),
             ]);
 
@@ -115,7 +124,7 @@ class AdminInvitationController extends Controller
             ->where('token_hash', hash('sha256', $token))
             ->first();
 
-        return $invitation && $invitation->isUsable() && ! User::where('email', $invitation->email)->exists()
+        return $invitation && $invitation->isUsable() && ! User::query()->whereRaw('LOWER(email) = ?', [mb_strtolower($invitation->email)])->exists()
             ? $invitation
             : null;
     }

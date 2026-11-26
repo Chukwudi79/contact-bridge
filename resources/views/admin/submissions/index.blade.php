@@ -1,7 +1,7 @@
 @extends('admin.layout')
 @section('content')
 <div class="page-head">
-    <div><div class="eyebrow">Operations workspace</div><h1>Submissions</h1><div class="muted">Track and manage inbound contact messages and structured form requests across every website.</div></div>
+    <div><div class="eyebrow">Operations workspace</div><h1>Submissions</h1><div class="muted">Track and manage messages and structured requests from websites in your workspace.</div></div>
     <form method="GET" class="actions">
         <select name="form_key"><option value="">All form types</option>@foreach($formKeys as $option)<option value="{{ $option }}" @selected($formKey === $option)>{{ str_replace('-', ' ', ucfirst($option)) }}</option>@endforeach</select>
         <select name="status"><option value="">All statuses</option>@foreach(['pending','sent','failed','in_progress','resolved'] as $option)<option value="{{ $option }}" @selected($status === $option)>{{ ucfirst(str_replace('_',' ',$option)) }}</option>@endforeach</select>

@@ -65,7 +65,7 @@ The bridge never accepts the origin from the request body, and recipient values 
 
 Run migrations and seed the three admin accounts with `php artisan migrate --seed`, then visit `/admin/login`. The seeded accounts are `admin@example.com` / `Admin@12345`, `operations@example.com` / `Operations@12345`, and `support@example.com` / `Support@12345`; change these credentials before production use.
 
-Admins can invite another dashboard administrator from **Users**. The invitee sets their own password through the emailed signup link, which expires after 24 hours and can only be accepted once. The sign-in page includes **Forgot password?**; reset links are sent through the configured `MAIL_*` transport and expire according to the `users` password broker settings. Signup is invitation-only because dashboard access currently covers the shared Contact Bridge workspace.
+Anyone can create a workspace from **Create an account** on the sign-in page. Each signup creates an isolated organization workspace, and its first account is the workspace administrator. Website sources, submissions, dashboard metrics, and team accounts are scoped to that workspace. Workspace admins can invite additional admins from **Users**; those one-time signup links expire after 24 hours. The sign-in page includes **Forgot password?**; reset links use the configured `MAIL_*` transport and expire according to the `users` password broker settings. Seeded accounts remain platform administrators with support access across workspaces.
 
 ### Production delivery and throttling
 

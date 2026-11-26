@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\ContactSource;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -12,10 +13,15 @@ use Illuminate\View\View;
 
 class AdminSourceController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
+        $sources = ContactSource::query();
+        if (! $request->user()->isPlatformAdmin()) {
+            $sources->where('tenant_id', $request->user()->tenant_id);
+        }
+
         return view('admin.sources.index', [
-            'sources' => ContactSource::query()->latest()->paginate(15),
+            'sources' => $sources->latest()->paginate(15),
         ]);
     }
 
@@ -27,10 +33,21 @@ class AdminSourceController extends Controller
         ]);
 
         $origin = rtrim(trim($validated['origin']), '/');
-        ContactSource::updateOrCreate(
-            ['origin' => $origin],
-            ['recipient' => $validated['recipient'], 'is_active' => true],
-        );
+        $source = ContactSource::query()->where('origin', $origin)->first();
+        if ($source && ! $this->canAccessSource($request->user(), $source)) {
+            return back()->withErrors(['origin' => 'That website origin is already registered to another workspace.'])->withInput();
+        }
+
+        if ($source) {
+            $source->update(['recipient' => $validated['recipient'], 'is_active' => true]);
+        } else {
+            ContactSource::create([
+                'origin' => $origin,
+                'recipient' => $validated['recipient'],
+                'is_active' => true,
+                'tenant_id' => $request->user()->tenant_id,
+            ]);
+        }
 
         Log::info('Contact source registered', ['origin' => $origin, 'recipient' => $validated['recipient'], 'admin_id' => $request->user()->id]);
 
@@ -39,6 +56,7 @@ class AdminSourceController extends Controller
 
     public function update(Request $request, ContactSource $source): RedirectResponse
     {
+        $this->ensureCanAccess($request->user(), $source);
         $validated = $request->validate([
             'recipient' => ['required', 'email:rfc', 'max:254'],
             'is_active' => ['required', 'boolean'],
@@ -50,13 +68,15 @@ class AdminSourceController extends Controller
         return back()->with('success', 'Website source updated.');
     }
 
-    public function edit(ContactSource $source): View
+    public function edit(Request $request, ContactSource $source): View
     {
+        $this->ensureCanAccess($request->user(), $source);
         return view('admin.sources.edit', ['source' => $source]);
     }
 
     public function updateDetails(Request $request, ContactSource $source): RedirectResponse
     {
+        $this->ensureCanAccess($request->user(), $source);
         $validated = $request->validate([
             'origin' => ['required', 'url:http,https', 'max:191', Rule::unique('contact_sources', 'origin')->ignore($source)],
             'recipient' => ['required', 'email:rfc', 'max:254'],
@@ -70,18 +90,21 @@ class AdminSourceController extends Controller
         return redirect()->route('admin.sources.index')->with('success', 'Website source details updated.');
     }
 
-    public function editTemplate(ContactSource $source): View
+    public function editTemplate(Request $request, ContactSource $source): View
     {
+        $this->ensureCanAccess($request->user(), $source);
         return view('admin.sources.template', ['source' => $source]);
     }
 
-    public function previewTemplate(ContactSource $source): View
+    public function previewTemplate(Request $request, ContactSource $source): View
     {
+        $this->ensureCanAccess($request->user(), $source);
         return view('admin.sources.template-preview', ['source' => $source]);
     }
 
-    public function previewEmail(ContactSource $source): View
+    public function previewEmail(Request $request, ContactSource $source): View
     {
+        $this->ensureCanAccess($request->user(), $source);
         return view('emails.contact-submission', [
             'source' => $source,
             'preview' => true,
@@ -100,6 +123,7 @@ class AdminSourceController extends Controller
 
     public function updateTemplate(Request $request, ContactSource $source): RedirectResponse
     {
+        $this->ensureCanAccess($request->user(), $source);
         $validated = $request->validate([
             'email_subject' => ['nullable', 'string', 'max:255'],
             'email_eyebrow' => ['nullable', 'string', 'max:100'],
@@ -157,5 +181,16 @@ class AdminSourceController extends Controller
         ]);
 
         return redirect()->route('admin.sources.template.edit', $source)->with('success', 'Email template saved for this website.');
+    }
+
+    private function canAccessSource(User $user, ContactSource $source): bool
+    {
+        return $user->isPlatformAdmin()
+            || ($user->tenant_id !== null && (int) $source->tenant_id === (int) $user->tenant_id);
+    }
+
+    private function ensureCanAccess(User $user, ContactSource $source): void
+    {
+        abort_unless($this->canAccessSource($user, $source), 404);
     }
 }

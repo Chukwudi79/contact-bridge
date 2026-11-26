@@ -1,6 +1,6 @@
 @extends('admin.auth.layout', ['title' => 'Complete your signup - Contact Bridge'])
 @section('content')
-<div class="eyebrow">Workspace invitation</div><h1>Set up your account</h1><p>You were invited as a dashboard administrator for the shared Contact Bridge workspace. Choose a password to activate your account.</p>
+<div class="eyebrow">Workspace invitation</div><h1>Set up your account</h1><p>You were invited as a dashboard administrator for {{ $invitation->tenant?->name ?? 'the Contact Bridge' }}. Choose a password to activate your account.</p>
 @if($errors->any())<div class="alert error">{{ $errors->first() }}</div>@endif
 <form method="POST" action="{{ route('admin.signup.accept', ['token' => $token]) }}">@csrf
 <label for="name">Full name</label><input id="name" name="name" value="{{ old('name', $invitation->name) }}" required autocomplete="name">

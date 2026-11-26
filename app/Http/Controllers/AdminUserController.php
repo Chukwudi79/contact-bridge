@@ -14,9 +14,17 @@ class AdminUserController extends Controller
 {
     public function index(): View
     {
+        $admin = request()->user();
+        $users = User::query();
+        $invitations = UserInvitation::query()->whereNull('accepted_at')->where('expires_at', '>', now());
+        if (! $admin->isPlatformAdmin()) {
+            $users->where('tenant_id', $admin->tenant_id);
+            $invitations->where('tenant_id', $admin->tenant_id);
+        }
+
         return view('admin.users.index', [
-            'users' => User::query()->latest()->paginate(15),
-            'invitations' => UserInvitation::query()->whereNull('accepted_at')->where('expires_at', '>', now())->latest()->get(),
+            'users' => $users->latest()->paginate(15),
+            'invitations' => $invitations->latest()->get(),
         ]);
     }
 
@@ -34,6 +42,7 @@ class AdminUserController extends Controller
             'email' => $validated['email'],
             'password' => $validated['password'],
             'is_admin' => $request->boolean('is_admin'),
+            'tenant_id' => $request->user()->tenant_id,
             'email_verified_at' => now(),
         ]);
 
@@ -44,6 +53,7 @@ class AdminUserController extends Controller
 
     public function update(Request $request, User $user): RedirectResponse
     {
+        abort_unless($this->canManageUser($request->user(), $user), 404);
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email:rfc', 'max:255', Rule::unique('users', 'email')->ignore($user)],
@@ -52,7 +62,7 @@ class AdminUserController extends Controller
         ]);
 
         $isAdmin = $request->boolean('is_admin');
-        if ($user->is_admin && ! $isAdmin && User::query()->where('is_admin', true)->count() <= 1) {
+        if ($user->is_admin && ! $isAdmin && $this->adminsInTenant($user->tenant_id)->count() <= 1) {
             return back()->with('error', 'At least one administrator must retain dashboard access.');
         }
 
@@ -69,11 +79,12 @@ class AdminUserController extends Controller
 
     public function destroy(Request $request, User $user): RedirectResponse
     {
+        abort_unless($this->canManageUser($request->user(), $user), 404);
         if ($request->user()->is($user)) {
             return back()->with('error', 'You cannot delete your own account.');
         }
 
-        if ($user->is_admin && User::query()->where('is_admin', true)->count() <= 1) {
+        if ($user->is_admin && $this->adminsInTenant($user->tenant_id)->count() <= 1) {
             return back()->with('error', 'At least one administrator must retain dashboard access.');
         }
 
@@ -82,5 +93,16 @@ class AdminUserController extends Controller
         Log::warning('Admin user deleted', ['user_id' => $userId, 'deleted_by' => $request->user()->id]);
 
         return back()->with('success', 'User account deleted.');
+    }
+
+    private function canManageUser(User $admin, User $user): bool
+    {
+        return $admin->isPlatformAdmin()
+            || ($admin->tenant_id !== null && (int) $admin->tenant_id === (int) $user->tenant_id);
+    }
+
+    private function adminsInTenant(?int $tenantId)
+    {
+        return User::query()->where('is_admin', true)->where('tenant_id', $tenantId);
     }
 }

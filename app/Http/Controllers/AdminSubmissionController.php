@@ -8,6 +8,8 @@ use App\Jobs\SendContactAcknowledgement;
 use App\Jobs\SendContactSubmission;
 use App\Models\ContactSource;
 use App\Models\ContactSubmission;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -20,7 +22,7 @@ class AdminSubmissionController extends Controller
 {
     public function index(Request $request): View
     {
-        $query = ContactSubmission::query()->latest();
+        $query = $this->scopeForUser(ContactSubmission::query(), $request->user())->latest();
 
         if ($request->filled('status')) {
             $query->where('status', $request->string('status')->toString());
@@ -33,20 +35,23 @@ class AdminSubmissionController extends Controller
             'submissions' => $query->paginate(15)->withQueryString(),
             'status' => $request->string('status')->toString(),
             'formKey' => $request->string('form_key')->toString(),
-            'formKeys' => ContactSubmission::query()->whereNotNull('form_key')->distinct()->orderBy('form_key')->pluck('form_key'),
+            'formKeys' => $this->scopeForUser(ContactSubmission::query(), $request->user())->whereNotNull('form_key')->distinct()->orderBy('form_key')->pluck('form_key'),
         ]);
     }
 
-    public function show(ContactSubmission $submission): View
+    public function show(Request $request, ContactSubmission $submission): View
     {
+        $this->ensureCanAccess($request->user(), $submission);
+
         return view('admin.submissions.show', [
             'submission' => $submission,
             'events' => $submission->events()->with('user')->get(),
         ]);
     }
 
-    public function downloadPdf(ContactSubmission $submission): StreamedResponse
+    public function downloadPdf(Request $request, ContactSubmission $submission): StreamedResponse
     {
+        $this->ensureCanAccess($request->user(), $submission);
         abort_unless($submission->pdf_path && Storage::disk('local')->exists($submission->pdf_path), 404);
 
         $filename = preg_replace('/[^A-Za-z0-9_-]+/', '-', $submission->organization ?: $submission->form_title) ?: 'requirements';
@@ -56,6 +61,7 @@ class AdminSubmissionController extends Controller
 
     public function update(Request $request, ContactSubmission $submission): RedirectResponse
     {
+        $this->ensureCanAccess($request->user(), $submission);
         $validated = $request->validate([
             'status' => ['required', 'in:pending,sent,failed,in_progress,resolved'],
         ]);
@@ -71,6 +77,7 @@ class AdminSubmissionController extends Controller
 
     public function resend(Request $request, ContactSubmission $submission): RedirectResponse
     {
+        $this->ensureCanAccess($request->user(), $submission);
         if ($submission->status !== 'failed') {
             return back()->with('error', 'Only failed deliveries can be resent.');
         }
@@ -105,6 +112,7 @@ class AdminSubmissionController extends Controller
 
     public function resendAcknowledgement(Request $request, ContactSubmission $submission): RedirectResponse
     {
+        $this->ensureCanAccess($request->user(), $submission);
         if ($submission->structured_payload === null || $submission->acknowledgement_status !== 'failed') {
             return back()->with('error', 'Only failed structured-form acknowledgements can be resent.');
         }
@@ -118,6 +126,7 @@ class AdminSubmissionController extends Controller
 
     public function reply(Request $request, ContactSubmission $submission): RedirectResponse
     {
+        $this->ensureCanAccess($request->user(), $submission);
         $validated = $request->validate([
             'subject' => ['required', 'string', 'max:255'],
             'body' => ['required', 'string', 'max:10000'],
@@ -172,5 +181,18 @@ class AdminSubmissionController extends Controller
             'message' => $message,
             'context' => $context ?: null,
         ]);
+    }
+
+    private function scopeForUser(Builder $query, User $user): Builder
+    {
+        return $user->isPlatformAdmin() ? $query : $query->where('tenant_id', $user->tenant_id);
+    }
+
+    private function ensureCanAccess(User $user, ContactSubmission $submission): void
+    {
+        abort_unless(
+            $user->isPlatformAdmin() || ($user->tenant_id !== null && (int) $submission->tenant_id === (int) $user->tenant_id),
+            404,
+        );
     }
 }

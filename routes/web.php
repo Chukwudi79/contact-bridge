@@ -8,6 +8,7 @@ use App\Http\Controllers\AdminDashboardController;
 use App\Http\Controllers\AdminSubmissionController;
 use App\Http\Controllers\AdminSourceController;
 use App\Http\Controllers\AdminUserController;
+use App\Http\Controllers\PublicSignupController;
 use App\Http\Controllers\SubmissionPdfController;
 use App\Http\Middleware\EnsureAdmin;
 
@@ -22,6 +23,8 @@ Route::get('/developers', function () {
 Route::get('/admin/login', [AdminAuthController::class, 'create'])->name('admin.login');
 Route::post('/admin/login', [AdminAuthController::class, 'store'])->middleware('throttle:admin-login')->name('admin.login.store');
 Route::post('/admin/logout', [AdminAuthController::class, 'destroy'])->name('admin.logout');
+Route::get('/signup', [PublicSignupController::class, 'create'])->name('signup');
+Route::post('/signup', [PublicSignupController::class, 'store'])->middleware('throttle:5,60')->name('signup.store');
 Route::get('/admin/signup/{token}', [AdminInvitationController::class, 'show'])->name('admin.signup.show');
 Route::post('/admin/signup/{token}', [AdminInvitationController::class, 'accept'])->middleware('throttle:6,1')->name('admin.signup.accept');
 Route::get('/admin/forgot-password', [AdminPasswordController::class, 'requestForm'])->name('password.request');

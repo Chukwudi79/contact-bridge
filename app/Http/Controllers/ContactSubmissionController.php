@@ -50,6 +50,7 @@ class ContactSubmissionController extends Controller
 
         Log::info('Contact submission received', ['origin' => $origin, 'recipient' => $validated['recipient']]);
         $record = ContactSubmissionRecord::create([
+            'tenant_id' => $source->tenant_id,
             'website_origin' => $origin,
             'recipient' => $validated['recipient'],
             'first_name' => $validated['firstName'],
@@ -123,6 +124,7 @@ class ContactSubmissionController extends Controller
         $payload = $validated;
 
         $record = ContactSubmissionRecord::create([
+            'tenant_id' => $source->tenant_id,
             'website_origin' => $origin,
             'recipient' => $source->recipient,
             'first_name' => mb_substr($contactName, 0, 100),

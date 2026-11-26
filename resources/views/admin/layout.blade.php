@@ -87,7 +87,7 @@
     </aside>
     <div class="wrap">
     <header class="topbar">
-        <div class="brand"><span class="mark"><img src="{{ asset('images/contact-bridge-logo-512.png') }}" alt=""></span>Operations workspace</div>
+        <div class="brand"><span class="mark"><img src="{{ asset('images/contact-bridge-logo-512.png') }}" alt=""></span>{{ auth()->user()->tenant?->name ?? 'Platform operations' }}</div>
         <div class="topbar-right">
             <a class="nav-link" href="{{ route('developers') }}">API docs</a>
             <form method="POST" action="{{ route('admin.logout') }}">@csrf<button class="button secondary" type="submit">Sign out</button></form>
